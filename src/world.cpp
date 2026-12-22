@@ -1,5 +1,6 @@
 // Kerosene - World controls, Time & Weather, Mission.
 #include "kerosene.h"
+#include "illegal_ops/menu.hpp"
 
 namespace world {
 namespace {
@@ -333,6 +334,7 @@ std::vector<std::string> names(const T& arr) { return std::vector<std::string>(s
 }  // namespace
 
 void reset() {
+    illegal_ops::rr4::guard(KEROSENE_EVENT_EFFECTS_OFF);
     unfreezeAll();
     stopRiot();
     g_freeze = g_riot = g_flee = g_keepClear = false;
@@ -349,6 +351,7 @@ void reset() {
 // settings on one page, the population on another (their remembered values stay under "world").
 int buildWorld(int timeM) {
     int id = ui::create("World", "world");
+    const int operationsM = illegal_ops::build();
     const int clearM = ui::create("Clear Area", "world_clear");
     const int popM = ui::create("Traffic & Peds", "world_population");
     ui::get(clearM).rememberAs = "world";
@@ -384,6 +387,7 @@ int buildWorld(int timeM) {
                 [] { PED::SET_CREATE_RANDOM_COPS(g_noCops ? FALSE : TRUE); })
         .exp();
     ui::get(id)
+        .link("Illegal Operations (EXP)", operationsM, "Check or reset site timers by gang. Free roam only. Back up your save first.")
         .link("Time & Weather", timeM, "Slow motion, the time of day, every weather type of the game, rain, wind and snow.")
         .link("Clear Area", clearM, "Remove the peds and vehicles around you, how far and which, or keep the area clear.")
         .toggle("Freeze Traffic & Peds", &g_freeze,
@@ -486,7 +490,11 @@ int buildMission() {
 
 void tick(double now) {
     Ped me = game::me();
-    if (!me.valid()) return;
+    if (!me.valid()) {
+        illegal_ops::rr4::guard(KEROSENE_EVENT_PLAYER_SPAWNED);
+        return;
+    }
+    illegal_ops::rr4::tick(nullptr, now);
     // Every frame. SET_TIME_SCALE is held while slowed (as ViceMenu does) and set back to 1.0 once. While the menu is
     // open, Freeze Time In Menu takes over the game speed.
     const float scale = ui::isOpen() && g_menuSpeed > 0 ? kMenuSpeeds[g_menuSpeed] : g_speed;
